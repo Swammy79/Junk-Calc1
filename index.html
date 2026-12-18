@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Junk Quote">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Junk removal quote calculator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root {
+  /* Layout: a dispatch sheet. Inputs run down the left, the quote ticket sits on the right and stays in view.
+     On a phone the ticket moves below the inputs and a docked total stays at the bottom edge. */
+  --bg: #E6E9ED;
+  --surface: #FBFBFC;
+  --surface-2: #EFF1F4;
+  --ink: #16202E;
+  --muted: #566074;
+  --line: #C9CFD8;
+  --accent: #F2A900;
+  --accent-ink: #1A1400;
+  --accent-text: #8A5800;
+  --stripe: #16202E;
+  --good: #1E7A46;
+  --good-bg: #DDF1E4;
+  --warn: #7A4F00;
+  --warn-bg: #FBEBC4;
+  --bad: #B3261E;
+  --bad-bg: #FADAD6;
+  --font-display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161D; --surface: #1B212B; --surface-2: #232B37; --ink: #EDF0F4; --muted: #9AA5B5; --line: #343E4D;
+    --accent: #F7B500; --accent-ink: #1A1400; --accent-text: #F7B500; --stripe: #0B0E13;
+    --good: #4CC27E; --good-bg: #17331F; --warn: #F2B93B; --warn-bg: #3A2D0B; --bad: #FF8A80; --bad-bg: #3D1B18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161D; --surface: #1B212B; --surface-2: #232B37; --ink: #EDF0F4; --muted: #9AA5B5; --line: #343E4D;
+  --accent: #F7B500; --accent-ink: #1A1400; --accent-text: #F7B500; --stripe: #0B0E13;
+  --good: #4CC27E; --good-bg: #17331F; --warn: #F2B93B; --warn-bg: #3A2D0B; --bad: #FF8A80; --bad-bg: #3D1B18;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.45 var(--font-body);
+  padding-block: 14px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  font-variant-numeric: tabular-nums;
+}
+body.has-dock { padding-bottom: 104px; }
+.app { max-width: 1080px; margin: 0 auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+.hint { color: var(--muted); font-size: 14px; }
+
+/* header */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-bottom: 8px; border-bottom: 1.5px solid var(--ink); }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand-mark { flex: none; width: 34px; height: 34px; border: 1.5px solid var(--ink); border-radius: 3px; background: repeating-linear-gradient(-45deg, var(--accent) 0 7px, var(--stripe) 7px 14px); }
+.brand-name { font: 700 26px/1 var(--font-display); letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.brand-sub { color: var(--muted); font-size: 14px; }
+.tabs { display: flex; gap: 2px; }
+.tab { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--muted); font-weight: 600; cursor: pointer; }
+.tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.count { display: inline-block; min-width: 22px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 13px; text-align: center; }
+
+/* layout */
+.quote-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 390px); gap: 28px; align-items: start; margin-top: 8px; }
+.inputs { min-width: 0; }
+.block { padding: 20px 0 22px; border-top: 1px solid var(--line); }
+.block:first-child { border-top: 0; }
+h2 { font: 600 19px/1.1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+.block .hint { margin: -4px 0 10px; }
+
+/* readouts and sliders */
+.readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 4px; }
+.big { font: 700 48px/1 var(--font-display); }
+.unit { font: 500 20px var(--font-display); color: var(--muted); }
+.aside { margin-left: auto; color: var(--muted); font-size: 15px; text-align: right; }
+.mid { font: 600 24px/1.15 var(--font-display); }
+input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 32px; margin: 6px 0; padding: 0; background: transparent; cursor: pointer; --pct: 0%; }
+input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--accent) var(--pct), var(--line) var(--pct)); }
+input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: var(--line); }
+input[type=range]::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -9px; border-radius: 50%; background: var(--surface); border: 3px solid var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 3px solid var(--ink); }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+input[type=range]:focus-visible::-moz-range-thumb { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; }
+.slider-label { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.slider-label output { font-family: var(--font-display); font-size: 22px; font-weight: 700; }
+.sub { color: var(--muted); font-size: 14px; min-height: 20px; }
+
+/* truck gauge */
+.gauge { position: relative; height: 24px; margin-top: 4px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.gauge-fill { height: 100%; width: 0; background: var(--accent); }
+.gauge.over .gauge-fill { background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, var(--stripe) 8px 16px); }
+.gauge .tick { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px solid var(--ink); opacity: .55; }
+.gauge-scale { position: relative; height: 20px; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.gauge-scale span { position: absolute; left: var(--p); transform: translateX(-50%); }
+.gauge-scale span:first-child { transform: none; }
+.gauge-scale span:last-child { transform: translateX(-100%); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { min-height: 40px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); font-weight: 600; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+/* items */
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
+.item-name { font-weight: 500; overflow-wrap: anywhere; }
+.item-fee { color: var(--muted); font-size: 14px; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { width: 42px; height: 42px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--surface); font: 600 22px/1 var(--font-body); cursor: pointer; }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.stepper .n { min-width: 34px; text-align: center; font: 700 22px var(--font-display); }
+
+/* fields */
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font-weight: 600; font-size: 15px; }
+.field input[type=text], .field input[type=tel], .field textarea, .field select, .inline-select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.field textarea { resize: vertical; min-height: 76px; }
+.affix { display: flex; min-width: 0; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.affix:focus-within { border-color: var(--accent-text); }
+.affix span { display: grid; place-items: center; padding: 0 10px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.affix input { flex: 1; min-width: 0; min-height: 42px; padding: 8px 10px; border: 0; background: transparent; }
+.affix input:focus-visible { outline: none; }
+.cust { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.cust .wide { grid-column: 1 / -1; }
+
+/* ticket */
+.ticket { position: sticky; top: 14px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 4px; padding: 0 18px 16px; overflow: hidden; }
+.ticket::before { content: ""; display: block; height: 10px; margin: 0 -18px 12px; background: repeating-linear-gradient(-45deg, var(--accent) 0 10px, var(--stripe) 10px 20px); border-bottom: 1.5px solid var(--ink); }
+.ticket-head { display: flex; justify-content: space-between; gap: 8px; font: 600 15px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.total-label { margin-top: 10px; color: var(--muted); font-size: 14px; }
+.total { font: 700 76px/.95 var(--font-display); letter-spacing: -.01em; }
+.range { color: var(--muted); margin-top: 2px; }
+.lines { margin: 12px 0 0; padding: 0; }
+.lines > div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-bottom: 1px dotted var(--line); font-size: 15px; }
+.lines dt { margin: 0; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.lines dd { margin: 0; white-space: nowrap; }
+.lines .sum { border-bottom: 0; font-weight: 600; }
+.lines .sum dt { color: var(--ink); }
+.mine { margin-top: 14px; padding-top: 12px; border-top: 2px dashed var(--line); }
+.mine h3 { font: 600 15px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.pill { display: inline-block; margin: 8px 0 4px; padding: 3px 12px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+.pill.good { background: var(--good-bg); color: var(--good); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.advice { font-size: 14px; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.btn { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: var(--radius); background: transparent; font-weight: 600; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { border-color: var(--line); color: var(--muted); }
+.btn.small { min-height: 38px; padding: 0 12px; font-size: 15px; }
+.btn.armed { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.btn:hover { filter: brightness(.96); }
+details.qtext { margin-top: 12px; }
+details.qtext summary { cursor: pointer; color: var(--muted); font-size: 14px; min-height: 32px; }
+details.qtext textarea { width: 100%; margin-top: 6px; min-height: 190px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface-2); font-size: 14px; }
+
+/* dock (phones) */
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; background: var(--surface); border-top: 1.5px solid var(--ink); padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.dock .dt { flex: 1; min-width: 0; }
+.dock .dn { font: 700 36px/1 var(--font-display); }
+.dock .dr { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30; max-width: min(92vw, 440px); padding: 10px 16px; border-radius: var(--radius); background: var(--ink); color: var(--bg); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.toast.show { opacity: 1; }
+
+/* saved + prices */
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 18px 0 12px; }
+.page-head h2 { margin: 0; font-size: 24px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.stat { padding: 12px 14px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--surface); }
+.stat .sl { color: var(--muted); font-size: 14px; }
+.stat .sv { font: 700 34px/1.05 var(--font-display); }
+.stat .ss { color: var(--muted); font-size: 13px; }
+.note { margin: 8px 0; padding: 10px 12px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); font-size: 14px; }
+.empty { padding: 28px 0; color: var(--muted); }
+.qrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.qrow .who { font-weight: 600; overflow-wrap: anywhere; }
+.qrow .meta { color: var(--muted); font-size: 14px; }
+.qrow .amt { font: 700 30px/1 var(--font-display); text-align: right; }
+.qrow .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inline-select { width: auto; min-height: 38px; padding: 4px 8px; }
+.sgroup { padding: 18px 0; border-top: 1px solid var(--line); }
+.sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px 20px; }
+.erow { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.erow.eff { grid-template-columns: minmax(0, 1fr) 130px; }
+.erow input[type=text] { width: 100%; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+
+@media (max-width: 880px) {
+  .quote-grid { grid-template-columns: minmax(0, 1fr); }
+  .ticket { position: static; }
+  .total { font-size: 64px; }
+}
+@media (min-width: 881px) {
+  .dock { display: none !important; }
+  body.has-dock { padding-bottom: 28px; }
+  .toast { bottom: 24px; }
+}
+@media (max-width: 420px) {
+  .big { font-size: 42px; }
+  .brand-name { font-size: 22px; }
+  .erow { grid-template-columns: minmax(0, 1fr) 110px auto; }
+  .erow.eff { grid-template-columns: minmax(0, 1fr) 110px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1 class="brand-name" id="brandName">My Junk Removal</h1>
+        <div class="brand-sub">Quote calculator</div>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" class="tab" data-view="quote" aria-current="page">Quote</button>
+      <button type="button" class="tab" data-view="saved">Saved<span class="count" id="savedCount">0</span></button>
+      <button type="button" class="tab" data-view="prices">Prices</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- QUOTE -->
+    <section id="view-quote" class="quote-grid">
+      <div class="inputs">
+        <section class="block" aria-labelledby="h-load">
+          <h2 id="h-load">Load size</h2>
+          <div class="readout">
+            <span class="big" id="ydOut">6</span><span class="unit">cu yd</span>
+            <span class="aside" id="truckText"></span>
+          </div>
+          <input type="range" id="yd" aria-label="Load size in cubic yards">
+          <div class="gauge" id="gauge" aria-hidden="true">
+            <div class="gauge-fill" id="gaugeFill"></div>
+            <i class="tick" style="left:25%"></i><i class="tick" style="left:50%"></i><i class="tick" style="left:75%"></i>
+          </div>
+          <div class="gauge-scale" aria-hidden="true">
+            <span style="--p:0%">0</span><span style="--p:25%">&frac14;</span><span style="--p:50%">&frac12;</span><span style="--p:75%">&frac34;</span><span style="--p:100%">Full</span>
+          </div>
+          <div class="chips" id="presets" role="group" aria-label="Quick load sizes"></div>
+        </section>
+
+        <section class="block" aria-labelledby="h-items">
+          <h2 id="h-items">Special items</h2>
+          <p class="hint">Flat fee each. Also count the space they take in the load size.</p>
+          <div id="itemsList"></div>
+        </section>
+
+        <section class="block" aria-labelledby="h-access">
+          <h2 id="h-access">Access and effort</h2>
+          <div class="readout">
+            <span class="mid" id="effLabel"></span>
+            <span class="aside" id="effPct"></span>
+          </div>
+          <input type="range" id="effort" aria-label="Access and effort level">
+        </section>
+
+        <section class="block" aria-labelledby="h-gas">
+          <h2 id="h-gas">Gas and travel</h2>
+          <div class="pair">
+            <div>
+              <div class="slider-label"><label for="miles">Round-trip miles</label><output id="milesOut" for="miles"></output></div>
+              <input type="range" id="miles">
+              <div class="sub">Include the dump run.</div>
+            </div>
+            <div>
+              <div class="slider-label"><label for="gas">Gas price</label><output id="gasOut" for="gas"></output></div>
+              <input type="range" id="gas">
+              <div class="sub" id="fuelNote"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="h-crew">
+          <h2 id="h-crew">Crew and time</h2>
+          <p class="hint">Not charged to the customer. This drives the pay check under Your side.</p>
+          <div class="pair">
+            <div>
+              <div class="slider-label"><label for="crew">Crew size</label><output id="crewOut" for="crew"></output></div>
+              <input type="range" id="crew">
+            </div>
+            <div>
+              <div class="slider-label"><label for="hours">Job time</label><output id="hoursOut" for="hours"></output></div>
+              <input type="range" id="hours">
+              <div class="sub">Drive, load and dump.</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="h-price">
+          <h2 id="h-price">Price level</h2>
+          <div class="slider-label"><label for="launch">Launch pricing</label><output id="launchOut" for="launch"></output></div>
+          <input type="range" id="launch">
+          <div class="sub" id="launchNote"></div>
+          <div class="field" style="margin-top:12px;max-width:260px">
+            <label for="discount">Extra discount</label>
+            <div class="affix"><span>$</span><input type="number" id="discount" inputmode="decimal" min="0" step="5" value="0"><span>off</span></div>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="h-cust">
+          <h2 id="h-cust">Customer</h2>
+          <div class="cust">
+            <div class="field"><label for="custName">Name</label><input type="text" id="custName" autocomplete="off"></div>
+            <div class="field"><label for="custPhone">Phone</label><input type="tel" id="custPhone" autocomplete="off"></div>
+            <div class="field wide"><label for="custNotes">Address and job notes</label><textarea id="custNotes"></textarea></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="ticket" id="ticket" aria-label="Quote summary">
+        <div class="ticket-head"><span>Quote <b id="qNo">0001</b></span><span id="qDate"></span></div>
+        <div class="total-label">Estimated total</div>
+        <div class="total" id="total">$0</div>
+        <div class="range" id="range"></div>
+        <dl class="lines" id="lines"></dl>
+        <div class="mine">
+          <h3>Your side &middot; not for the customer</h3>
+          <dl class="lines" id="mine"></dl>
+          <span class="pill good" id="pill"></span>
+          <p class="advice" id="advice"></p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="copyBtn">Copy quote text</button>
+          <button type="button" class="btn" id="saveBtn">Save quote</button>
+          <button type="button" class="btn ghost" id="newBtn">New quote</button>
+        </div>
+        <details class="qtext" id="qtextBox">
+          <summary>Quote text</summary>
+          <textarea id="quoteText" readonly aria-label="Quote text to send"></textarea>
+        </details>
+      </aside>
+    </section>
+
+    <!-- SAVED -->
+    <section id="view-saved" hidden>
+      <div class="page-head">
+        <h2>Saved quotes</h2>
+        <button type="button" class="btn small" id="csvBtn">Copy as CSV</button>
+      </div>
+      <p class="note" id="storeNote" hidden>This view can't keep data on your device, so saved quotes and price changes are lost when you close the page.</p>
+      <div class="stats" id="stats"></div>
+      <div id="savedList"></div>
+    </section>
+
+    <!-- PRICES -->
+    <section id="view-prices" hidden>
+      <div class="page-head">
+        <h2>Prices and rules</h2>
+        <button type="button" class="btn small" id="defaultsBtn">Reset to defaults</button>
+      </div>
+      <p class="hint">Changes save on this device right away and update the quote.</p>
+      <div id="settingsGroups"></div>
+      <div class="sgroup">
+        <h2>Special items</h2>
+        <div id="itemsEditor"></div>
+        <button type="button" class="btn small" id="addItem">Add item</button>
+      </div>
+      <div class="sgroup">
+        <h2>Access levels</h2>
+        <p class="hint" style="margin-bottom:10px">The slider steps through these. The percent is added to the load charge.</p>
+        <div id="effortEditor"></div>
+      </div>
+    </section>
+  </main>
+  <p class="hint" id="offlineNote" hidden style="margin:24px 0 8px">Saved on this device. Works without signal.</p>
+</div>
+
+<div class="dock" id="dock">
+  <div class="dt"><div class="dn" id="dockTotal">$0</div><div class="dr" id="dockRange"></div></div>
+  <button type="button" class="btn primary" id="dockCopy">Copy</button>
+  <button type="button" class="btn" id="dockSave">Save</button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==========================================================================
+     CONFIG: the starting prices. Change numbers here, then raise `version` by 1
+     so every device picks up the new defaults. (Edits made on the Prices tab are
+     kept per device and are replaced when the version changes.)
+     ========================================================================== */
+  var CONFIG = {
+    version: 1,
+    business: 'My Junk Removal',
+    baseRate: 28,       // $ per cubic yard for hauling and labor
+    dumpRate: 8,        // $ per cubic yard paid at the dump, charged at cost
+    minCharge: 75,      // smallest quote, after launch pricing
+    truckYd: 12,        // cubic yards when the truck or trailer is full
+    mpg: 11,            // loaded fuel economy
+    fuelPass: 100,      // % of fuel cost put on the quote
+    roundTo: 5,         // quotes round to the nearest $5 (0 = no rounding)
+    rangePct: 10,       // +/- % shown as the likely range (0 = hide)
+    taxPct: 0,          // sales tax %, 0 if you don't charge it
+    targetHourly: 25,   // $ per person per hour you want a job to clear
+    launchPct: 85,      // general price multiplier (100 = full price)
+    gasPrice: 3.3,      // $ per gallon
+    items: [
+      { id: 'mattress',  name: 'Mattress or box spring', fee: 25 },
+      { id: 'sofa',      name: 'Couch or sofa',          fee: 30 },
+      { id: 'fridge',    name: 'Refrigerator or freezer', fee: 45 },
+      { id: 'appliance', name: 'Washer, dryer or stove', fee: 20 },
+      { id: 'tv',        name: 'TV or monitor',          fee: 15 },
+      { id: 'tire',      name: 'Tire',                   fee: 8 },
+      { id: 'heavy',     name: 'Piano, safe or hot tub', fee: 100 }
+    ],
+    effort: [
+      { label: 'Curbside or driveway',             pct: 0 },
+      { label: 'Garage or ground floor',           pct: 10 },
+      { label: 'Through the house, a few steps',   pct: 20 },
+      { label: 'Stairs, basement or tight access', pct: 35 },
+      { label: 'Heavy sorting or a long carry',    pct: 60 }
+    ]
+  };
+
+  var STATUSES = ['Quoted', 'Booked', 'Done', 'Lost'];
+  var FRACTIONS = [['1/8', 1 / 8], ['1/4', 1 / 4], ['1/2', 1 / 2], ['3/4', 3 / 4], ['Full', 1]];
+  var SLIDERS = {
+    yd:     { min: 0.5, step: 0.5, max: function () { return Math.max(1, Math.round(S.truckYd * 3)); } },
+    effort: { min: 0,   step: 1,   max: function () { return S.effort.length - 1; } },
+    miles:  { min: 0,   step: 1,   max: function () { return 120; } },
+    gas:    { min: 2.5, step: 0.05, max: function () { return 6; } },
+    crew:   { min: 1,   step: 1,   max: function () { return 5; } },
+    hours:  { min: 0.5, step: 0.5, max: function () { return 10; } },
+    launch: { min: 50,  step: 1,   max: function () { return 150; } }
+  };
+
+  /* ---------- helpers ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+      else if (v === true) n.setAttribute(k, '');
+      else if (v !== false && v != null) n.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      n.append(c.nodeType ? c : document.createTextNode(String(c)));
+    }
+    return n;
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  var nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  function money(n) { return (n < 0 ? '\u2212$' : '$') + nf.format(Math.abs(Math.round(n))); }
+  function fmtYd(v) { return Number.isInteger(v) ? String(v) : v.toFixed(1); }
+  function pad(n) { return String(n).padStart(4, '0'); }
+  function dateStr(ts) {
+    return (ts ? new Date(ts) : new Date()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  var store = {
+    get: function (k, fb) { try { var v = localStorage.getItem(k); return v == null ? fb : JSON.parse(v); } catch (e) { return fb; } },
+    set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { storageOk = false; return false; } }
+  };
+  var storageOk = true;
+
+  /* ---------- state ---------- */
+  var S = clone(CONFIG);
+  var notice = '';
+  var savedSettings = store.get('jr.settings', null);
+  if (savedSettings) {
+    if (savedSettings.version === CONFIG.version && Array.isArray(savedSettings.items) && Array.isArray(savedSettings.effort) && savedSettings.effort.length) {
+      S = Object.assign(clone(CONFIG), savedSettings);
+    } else {
+      notice = 'Prices were updated to the latest defaults.';
+      store.set('jr.settings', S);
+    }
+  }
+  function saveSettings() { store.set('jr.settings', S); }
+
+  var quotes = store.get('jr.quotes', []);
+  var nextNo = store.get('jr.next', 1);
+  var editingNo = null;
+  var LAST = null;
+
+  function freshQuote() {
+    return {
+      yd: Math.max(0.5, Math.round(S.truckYd / 2 * 2) / 2), items: {}, effort: 0, miles: 20, gas: S.gasPrice,
+      crew: 2, hours: 1.5, launch: S.launchPct, discount: 0, name: '', phone: '', notes: ''
+    };
+  }
+  var Q = freshQuote();
+
+  /* ---------- pricing: one pure function, everything else just displays it ---------- */
+  function compute(q, s) {
+    var eff = s.effort[Math.min(q.effort, s.effort.length - 1)] || { label: '', pct: 0 };
+    var volume = q.yd * s.baseRate;
+    var effortAmt = volume * eff.pct / 100;
+    var itemLines = [], itemsAmt = 0;
+    s.items.forEach(function (it) {
+      var n = q.items[it.id] || 0;
+      if (n > 0) { itemLines.push({ name: it.name, n: n, amt: n * it.fee }); itemsAmt += n * it.fee; }
+    });
+    var fuelCost = s.mpg > 0 ? q.miles / s.mpg * q.gas : 0;
+    var fuelCharge = fuelCost * s.fuelPass / 100;
+    var dump = q.yd * s.dumpRate;
+    var subtotal = volume + effortAmt + itemsAmt + fuelCharge + dump;
+    var launchAdj = subtotal * (q.launch / 100) - subtotal;
+    var adjusted = subtotal + launchAdj;
+    var minAdj = 0;
+    if (adjusted < s.minCharge) { minAdj = s.minCharge - adjusted; adjusted = s.minCharge; }
+    var discApplied = Math.min(q.discount, adjusted);
+    var rnd = function (v) { return s.roundTo > 0 ? Math.round(v / s.roundTo) * s.roundTo : Math.round(v * 100) / 100; };
+    var price = rnd(adjusted - discApplied);
+    var tax = price * s.taxPct / 100;
+    var total = price + tax;
+    var fullPrice = rnd(Math.max(subtotal, s.minCharge));
+    var cost = fuelCost + dump;
+    var profit = price - cost;
+    var perPerson = profit / q.crew;
+    var perHour = perPerson / q.hours;
+    var targetPrice = cost + q.crew * q.hours * s.targetHourly;
+    var needPct = subtotal > 0 ? Math.ceil((targetPrice + discApplied) / subtotal * 100) : 0;
+    return {
+      eff: eff, volume: volume, effortAmt: effortAmt, itemLines: itemLines, itemsAmt: itemsAmt,
+      fuelCost: fuelCost, fuelCharge: fuelCharge, dump: dump, subtotal: subtotal, launchAdj: launchAdj,
+      minAdj: minAdj, discApplied: discApplied, price: price, tax: tax, total: total,
+      low: rnd(total * (1 - s.rangePct / 100)), high: rnd(total * (1 + s.rangePct / 100)),
+      givenUp: Math.max(0, fullPrice - price), cost: cost, profit: profit, perPerson: perPerson,
+      perHour: perHour, targetPrice: targetPrice, needPct: needPct
+    };
+  }
+
+  function truckText(yd) {
+    var f = yd / S.truckYd;
+    if (f > 1.0001) {
+      var r = Math.round(f * 10) / 10;
+      return r <= 1 ? 'a little over a full truck' : r + ' truckloads';
+    }
+    return ['less than 1/8 of a truck', 'about 1/8 of a truck', 'about 1/4 of a truck', 'about 3/8 of a truck', 'about 1/2 of a truck',
+      'about 5/8 of a truck', 'about 3/4 of a truck', 'about 7/8 of a truck', 'a full truck'][Math.round(f * 8)];
+  }
+
+  /* ---------- UI plumbing ---------- */
+  var tt;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('show'); }, 2800);
+  }
+  function arm(btn, armedText, fn) {
+    var orig = btn.textContent, t = null;
+    btn.addEventListener('click', function () {
+      if (t) { clearTimeout(t); t = null; btn.textContent = orig; btn.classList.remove('armed'); fn(); return; }
+      btn.textContent = armedText; btn.classList.add('armed');
+      t = setTimeout(function () { t = null; btn.textContent = orig; btn.classList.remove('armed'); }, 3000);
+    });
+  }
+  function setPct(input) {
+    var p = (input.value - input.min) / (input.max - input.min) * 100;
+    input.style.setProperty('--pct', (isFinite(p) ? p : 0) + '%');
+  }
+  function showView(v) {
+    ['quote', 'saved', 'prices'].forEach(function (n) { $('view-' + n).hidden = n !== v; });
+    document.querySelectorAll('.tab').forEach(function (b) {
+      if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('dock').hidden = v !== 'quote';
+    document.body.classList.toggle('has-dock', v === 'quote');
+    if (v === 'saved') renderSaved();
+    window.scrollTo(0, 0);
+  }
+  function currentNo() { return editingNo || nextNo; }
+
+  /* ---------- quote view ---------- */
+  function syncInputs() {
+    Q.yd = Math.min(Q.yd, SLIDERS.yd.max());
+    Q.effort = Math.min(Q.effort, S.effort.length - 1);
+    Object.keys(SLIDERS).forEach(function (k) {
+      var spec = SLIDERS[k], inp = $(k);
+      inp.min = spec.min; inp.max = spec.max(); inp.step = spec.step;
+      inp.value = Q[k]; setPct(inp);
+    });
+    $('discount').value = Q.discount || 0;
+    $('custName').value = Q.name; $('custPhone').value = Q.phone; $('custNotes').value = Q.notes;
+    renderPresets(); renderItems();
+  }
+
+  function renderPresets() {
+    var box = $('presets'); box.replaceChildren();
+    FRACTIONS.forEach(function (f) {
+      var yd = Math.max(0.5, Math.round(S.truckYd * f[1] * 2) / 2);
+      box.append(el('button', {
+        type: 'button', class: 'chip', 'data-yd': yd, text: f[0] === 'Full' ? 'Full truck' : f[0] + ' truck',
+        onclick: function () { Q.yd = Math.min(yd, SLIDERS.yd.max()); $('yd').value = Q.yd; setPct($('yd')); update(); }
+      }));
+    });
+  }
+
+  function renderItems() {
+    var box = $('itemsList'); box.replaceChildren();
+    S.items.forEach(function (it) {
+      var n = Q.items[it.id] || 0;
+      var count = el('span', { class: 'n', text: n });
+      var minus = el('button', { type: 'button', 'aria-label': 'Remove one ' + it.name, text: '\u2212' });
+      var plus = el('button', { type: 'button', 'aria-label': 'Add one ' + it.name, text: '+' });
+      function set(v) {
+        v = Math.max(0, Math.min(30, v));
+        if (v) Q.items[it.id] = v; else delete Q.items[it.id];
+        count.textContent = v; minus.disabled = v === 0; update();
+      }
+      minus.disabled = n === 0;
+      minus.addEventListener('click', function () { set((Q.items[it.id] || 0) - 1); });
+      plus.addEventListener('click', function () { set((Q.items[it.id] || 0) + 1); });
+      box.append(el('div', { class: 'item' },
+        el('div', null, el('div', { class: 'item-name', text: it.name }), el('div', { class: 'item-fee', text: money(it.fee) + ' each' })),
+        el('div', { class: 'stepper' }, minus, count, plus)));
+    });
+    if (!S.items.length) box.append(el('p', { class: 'hint', text: 'No special items yet. Add some on the Prices tab.' }));
+  }
+
+  function line(label, amt, cls) {
+    return el('div', cls ? { class: cls } : null, el('dt', { text: label }), el('dd', { text: money(amt) }));
+  }
+
+  function update() {
+    var r = compute(Q, S); LAST = r;
+
+    $('brandName').textContent = S.business;
+    document.title = 'Junk removal quote calculator';
+
+    // readouts
+    $('ydOut').textContent = fmtYd(Q.yd);
+    var tt1 = truckText(Q.yd);
+    $('truckText').textContent = tt1;
+    $('yd').setAttribute('aria-valuetext', fmtYd(Q.yd) + ' cubic yards, ' + tt1);
+    var f = Q.yd / S.truckYd;
+    $('gaugeFill').style.width = Math.min(100, f * 100) + '%';
+    $('gauge').classList.toggle('over', f > 1.0001);
+    document.querySelectorAll('#presets .chip').forEach(function (c) {
+      c.setAttribute('aria-pressed', String(parseFloat(c.dataset.yd) === Q.yd));
+    });
+    $('effLabel').textContent = r.eff.label;
+    $('effPct').textContent = r.eff.pct ? '+' + r.eff.pct + '% on the load' : 'No surcharge';
+    $('effort').setAttribute('aria-valuetext', r.eff.label);
+    $('milesOut').textContent = Q.miles + ' mi';
+    $('gasOut').textContent = '$' + Q.gas.toFixed(2) + '/gal';
+    $('fuelNote').textContent = 'Fuel cost about $' + r.fuelCost.toFixed(2) + ' at ' + S.mpg + ' mpg';
+    $('crewOut').textContent = Q.crew + (Q.crew === 1 ? ' person' : ' people');
+    $('hoursOut').textContent = (Number.isInteger(Q.hours) ? Q.hours : Q.hours.toFixed(1)) + (Q.hours === 1 ? ' hr' : ' hrs');
+    $('launchOut').textContent = Q.launch + '%';
+    $('launchNote').textContent = Q.launch < 100 ? (100 - Q.launch) + '% below full price' : Q.launch === 100 ? 'Full price' : (Q.launch - 100) + '% above full price';
+    ['yd', 'effort', 'miles', 'gas', 'crew', 'hours', 'launch'].forEach(function (k) { setPct($(k)); });
+
+    // ticket
+    $('qNo').textContent = pad(currentNo());
+    $('qDate').textContent = dateStr();
+    $('total').textContent = money(r.total);
+    $('range').textContent = S.rangePct > 0 ? 'Likely range ' + money(r.low) + ' to ' + money(r.high) : '';
+    $('dockTotal').textContent = money(r.total);
+    $('dockRange').textContent = S.rangePct > 0 ? money(r.low) + ' to ' + money(r.high) : 'Estimated total';
+
+    var lines = [];
+    lines.push({ l: 'Load, ' + fmtYd(Q.yd) + ' cu yd', a: r.volume });
+    if (r.effortAmt > 0) lines.push({ l: 'Access, ' + r.eff.label + ' (+' + r.eff.pct + '%)', a: r.effortAmt });
+    r.itemLines.forEach(function (x) { lines.push({ l: x.n + ' \u00d7 ' + x.name, a: x.amt }); });
+    if (r.fuelCharge > 0) lines.push({ l: 'Fuel and travel, ' + Q.miles + ' mi', a: r.fuelCharge });
+    if (r.dump > 0) lines.push({ l: 'Dump and disposal fees', a: r.dump });
+    if (Math.round(r.launchAdj) !== 0) lines.push({ l: (Q.launch < 100 ? 'Launch pricing' : 'Rate adjustment') + ' (' + Q.launch + '%)', a: r.launchAdj });
+    if (r.minAdj > 0) lines.push({ l: 'Minimum charge', a: r.minAdj });
+    if (r.discApplied > 0) lines.push({ l: 'Discount', a: -r.discApplied });
+    var sum = lines.reduce(function (t, x) { return t + Math.round(x.a); }, 0);
+    var roundAdj = Math.round(r.price) - sum;
+    if (roundAdj !== 0) lines.push({ l: S.roundTo > 0 ? 'Rounded to nearest $' + S.roundTo : 'Rounding', a: roundAdj });
+    if (r.tax > 0) lines.push({ l: 'Sales tax (' + S.taxPct + '%)', a: r.tax });
+    var dl = $('lines'); dl.replaceChildren();
+    lines.forEach(function (x) { dl.append(line(x.l, x.a)); });
+    dl.append(line('Total', r.total, 'sum'));
+
+    var mine = $('mine'); mine.replaceChildren();
+    mine.append(line('Fuel, your cost', r.fuelCost));
+    mine.append(line('Dump fees', r.dump));
+    mine.append(line('Left after costs', r.profit, 'sum'));
+    mine.append(line('Each of ' + Q.crew + ', for ' + (Number.isInteger(Q.hours) ? Q.hours : Q.hours.toFixed(1)) + ' hr', r.perPerson));
+    mine.append(el('div', null, el('dt', { text: 'Each, per hour' }), el('dd', { text: money(r.perHour) + '/hr' })));
+    if (r.givenUp > 0) mine.append(line('Given up vs full price', -r.givenUp));
+    mine.append(line('Break-even price', r.cost));
+    mine.append(line('Price for ' + money(S.targetHourly) + '/hr each', r.targetPrice));
+
+    var pill = $('pill'), advice = $('advice');
+    var cls, txt, adv = '';
+    if (r.profit < 0) { cls = 'bad'; txt = 'Below cost'; }
+    else if (r.perHour < S.targetHourly) { cls = 'warn'; txt = 'Under your hourly goal'; }
+    else { cls = 'good'; txt = 'Meets your hourly goal'; }
+    if (cls !== 'good') {
+      adv = r.needPct > 0 && r.needPct <= 150
+        ? 'At this load, launch pricing around ' + r.needPct + '% or higher gets there.'
+        : 'Even at 150% this job misses the goal. Check the miles and the job time.';
+    }
+    pill.className = 'pill ' + cls; pill.textContent = txt; advice.textContent = adv;
+
+    $('saveBtn').textContent = editingNo ? 'Update saved quote' : 'Save quote';
+    $('quoteText').value = buildText();
+  }
+
+  function buildText() {
+    var r = LAST, q = Q, L = [];
+    L.push(S.business + ' junk removal estimate #' + pad(currentNo()));
+    L.push(dateStr());
+    if (q.name || q.phone) L.push('For: ' + [q.name, q.phone].filter(Boolean).join(' \u00b7 '));
+    L.push('');
+    L.push('Load: about ' + fmtYd(q.yd) + ' cu yd (' + truckText(q.yd) + ')');
+    L.push('Access: ' + r.eff.label);
+    if (r.itemLines.length) L.push('Special items: ' + r.itemLines.map(function (x) { return x.n + ' \u00d7 ' + x.name; }).join(', '));
+    if (q.notes.trim()) L.push('Notes: ' + q.notes.trim());
+    L.push('');
+    L.push('Estimated total: ' + money(r.total) + (S.taxPct > 0 ? ' (includes tax)' : ''));
+    if (S.rangePct > 0) L.push('Likely range: ' + money(r.low) + ' to ' + money(r.high));
+    L.push('');
+    L.push("Final price is confirmed on site once we see the load. We can't haul hazardous materials such as paint, chemicals or propane.");
+    return L.join('\n');
+  }
+
+  function copyQuote() {
+    var text = $('quoteText').value;
+    function fallback() {
+      $('qtextBox').open = true;
+      var ta = $('quoteText'); ta.focus(); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      toast(ok ? 'Quote text copied' : 'Select the text below and copy it');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Quote text copied'); }, fallback);
+    } else { fallback(); }
+  }
+
+  function persistQuotes() {
+    quotes = quotes.slice(0, 300);
+    store.set('jr.quotes', quotes);
+    $('savedCount').textContent = quotes.length;
+  }
+  function saveQuote() {
+    if (!LAST) return;
+    var snap = clone(Q);
+    if (editingNo) {
+      var rec = quotes.filter(function (x) { return x.no === editingNo; })[0];
+      if (rec) {
+        rec.q = snap; rec.total = LAST.total; rec.yd = Q.yd; rec.who = Q.name; rec.ts = Date.now();
+        persistQuotes(); toast('Updated quote #' + pad(editingNo)); return;
+      }
+    }
+    var no = nextNo;
+    quotes.unshift({ no: no, ts: Date.now(), q: snap, total: LAST.total, yd: Q.yd, who: Q.name, status: 'Quoted' });
+    nextNo = no + 1; store.set('jr.next', nextNo);
+    editingNo = no; persistQuotes(); update();
+    toast(storageOk ? 'Saved as quote #' + pad(no) : 'Saved until you close this page');
+  }
+  function newQuote() {
+    Q = freshQuote(); editingNo = null; syncInputs(); update(); window.scrollTo(0, 0);
+  }
+
+  /* ---------- saved view ---------- */
+  function renderStats() {
+    var sums = {}; STATUSES.forEach(function (s) { sums[s] = { n: 0, t: 0 }; });
+    quotes.forEach(function (x) { var b = sums[x.status] || sums.Quoted; b.n++; b.t += x.total; });
+    var box = $('stats'); box.replaceChildren();
+    [['Quoted', 'Waiting to hear back'], ['Booked', 'On the schedule'], ['Done', 'Finished jobs']].forEach(function (p) {
+      box.append(el('div', { class: 'stat' },
+        el('div', { class: 'sl', text: p[0] }), el('div', { class: 'sv', text: money(sums[p[0]].t) }),
+        el('div', { class: 'ss', text: sums[p[0]].n + (sums[p[0]].n === 1 ? ' quote' : ' quotes') })));
+    });
+  }
+  function renderSaved() {
+    $('storeNote').hidden = storageOk;
+    renderStats();
+    var box = $('savedList'); box.replaceChildren();
+    if (!quotes.length) { box.append(el('p', { class: 'empty', text: 'No saved quotes yet. Build a quote and tap Save quote.' })); return; }
+    quotes.slice().sort(function (a, b) { return b.no - a.no; }).forEach(function (rec) {
+      var sel = el('select', { class: 'inline-select', 'aria-label': 'Status for quote ' + pad(rec.no) });
+      STATUSES.forEach(function (s) { sel.append(el('option', { value: s, text: s, selected: s === rec.status })); });
+      sel.addEventListener('change', function () { rec.status = sel.value; persistQuotes(); renderStats(); });
+      var open = el('button', { type: 'button', class: 'btn small', text: 'Open' });
+      open.addEventListener('click', function () {
+        Q = Object.assign(freshQuote(), clone(rec.q)); editingNo = rec.no;
+        syncInputs(); showView('quote'); update(); toast('Opened quote #' + pad(rec.no));
+      });
+      var del = el('button', { type: 'button', class: 'btn small ghost', text: 'Delete' });
+      arm(del, 'Tap again to delete', function () {
+        quotes = quotes.filter(function (x) { return x.no !== rec.no; });
+        if (editingNo === rec.no) editingNo = null;
+        persistQuotes(); renderSaved(); update();
+      });
+      box.append(el('div', { class: 'qrow' },
+        el('div', null,
+          el('div', { class: 'who', text: rec.who || 'No name' }),
+          el('div', { class: 'meta', text: '#' + pad(rec.no) + ' \u00b7 ' + dateStr(rec.ts) + ' \u00b7 ' + fmtYd(rec.yd) + ' cu yd' })),
+        el('div', { class: 'amt', text: money(rec.total) }),
+        el('div', { class: 'acts' }, sel, open, del)));
+    });
+  }
+  function csvCell(v) { var s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function copyCsv() {
+    var rows = [['Quote', 'Date', 'Customer', 'Phone', 'Cu yd', 'Total', 'Status']];
+    quotes.slice().sort(function (a, b) { return a.no - b.no; }).forEach(function (x) {
+      rows.push([pad(x.no), dateStr(x.ts), x.who, x.q.phone, x.yd, Math.round(x.total), x.status]);
+    });
+    var text = rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast('Copied. Paste into a spreadsheet'); }, function () { toast("Couldn't copy from this view"); });
+    } else { toast("Couldn't copy from this view"); }
+  }
+
+  /* ---------- prices view ---------- */
+  function settingsChanged() {
+    saveSettings();
+    Object.keys(SLIDERS).forEach(function (k) {
+      var inp = $(k), spec = SLIDERS[k];
+      inp.max = spec.max();
+    });
+    Q.yd = Math.min(Q.yd, SLIDERS.yd.max()); $('yd').value = Q.yd;
+    Q.effort = Math.min(Q.effort, S.effort.length - 1); $('effort').value = Q.effort;
+    renderPresets(); renderItems(); update();
+  }
+  function numField(label, key, o) {
+    var id = 's_' + key;
+    var input = el('input', { id: id, type: 'number', inputmode: 'decimal', step: o.step || 'any', min: 0, value: S[key] });
+    input.addEventListener('input', function () {
+      var v = parseFloat(input.value);
+      if (isFinite(v) && v >= 0) { S[key] = v; if (key === 'gasPrice') Q.gas = v; if (key === 'launchPct') Q.launch = v; settingsChanged(); }
+    });
+    return el('div', { class: 'field' },
+      el('label', { for: id, text: label }),
+      el('div', { class: 'affix' }, o.pre ? el('span', { text: o.pre }) : null, input, o.suf ? el('span', { text: o.suf }) : null),
+      o.hint ? el('p', { class: 'hint', text: o.hint }) : null);
+  }
+  function renderSettings() {
+    var box = $('settingsGroups'); box.replaceChildren();
+    var nameInput = el('input', { id: 's_business', type: 'text', value: S.business, autocomplete: 'off' });
+    nameInput.addEventListener('input', function () { S.business = nameInput.value.trim() || 'My Junk Removal'; saveSettings(); update(); });
+    var groups = [
+      { title: 'Business', fields: [el('div', { class: 'field' }, el('label', { for: 's_business', text: 'Business name' }), nameInput, el('p', { class: 'hint', text: 'Shows at the top and in the quote text.' }))] },
+      { title: 'Rates', fields: [
+        numField('Hauling rate', 'baseRate', { pre: '$', suf: 'per cu yd', hint: 'Labor and hauling, before access, fuel and dump fees.' }),
+        numField('Dump fee', 'dumpRate', { pre: '$', suf: 'per cu yd', hint: 'What the dump charges you. Passed on at cost.' }),
+        numField('Minimum charge', 'minCharge', { pre: '$', hint: 'Smallest quote you give, after launch pricing.' }),
+        numField('Launch pricing', 'launchPct', { suf: '%', step: 1, hint: 'Starting multiplier. 100 is full price. Also on the Quote slider.' })
+      ] },
+      { title: 'Truck and fuel', fields: [
+        numField('Truck or trailer size', 'truckYd', { suf: 'cu yd', step: 0.5, hint: 'What it holds when full.' }),
+        numField('Fuel economy', 'mpg', { suf: 'mpg', step: 0.5, hint: 'Loaded, not empty.' }),
+        numField('Gas price', 'gasPrice', { pre: '$', suf: 'per gal', step: 0.05, hint: 'Also on the Quote slider.' }),
+        numField('Fuel passed to customer', 'fuelPass', { suf: '%', step: 5, hint: '100 puts all of your fuel cost on the quote.' })
+      ] },
+      { title: 'Quote rules', fields: [
+        numField('Round quotes to', 'roundTo', { pre: '$', step: 1, hint: 'Use 0 for no rounding.' }),
+        numField('Range around total', 'rangePct', { pre: '\u00b1', suf: '%', step: 1, hint: 'Use 0 to hide the range.' }),
+        numField('Sales tax', 'taxPct', { suf: '%', step: 0.1, hint: 'Leave at 0 if you don\'t charge it.' }),
+        numField('Crew pay goal', 'targetHourly', { pre: '$', suf: 'per hr each', hint: 'Jobs under this get flagged.' })
+      ] }
+    ];
+    groups.forEach(function (g) {
+      box.append(el('div', { class: 'sgroup' }, el('h2', { text: g.title }), el('div', { class: 'sgrid' }, g.fields)));
+    });
+    renderItemsEditor(); renderEffortEditor();
+  }
+  function renderItemsEditor() {
+    var box = $('itemsEditor'); box.replaceChildren();
+    S.items.forEach(function (it, i) {
+      var name = el('input', { type: 'text', value: it.name, 'aria-label': 'Item name', autocomplete: 'off' });
+      var fee = el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 1, value: it.fee, 'aria-label': 'Fee for ' + it.name });
+      name.addEventListener('input', function () { it.name = name.value; settingsChanged(); });
+      fee.addEventListener('input', function () { var v = parseFloat(fee.value); if (isFinite(v) && v >= 0) { it.fee = v; settingsChanged(); } });
+      var rm = el('button', { type: 'button', class: 'btn small ghost', text: 'Remove', 'aria-label': 'Remove ' + it.name });
+      rm.addEventListener('click', function () {
+        S.items = S.items.filter(function (x) { return x !== it; }); delete Q.items[it.id];
+        renderItemsEditor(); settingsChanged();
+      });
+      box.append(el('div', { class: 'erow' }, name, el('div', { class: 'affix' }, el('span', { text: '$' }), fee), rm));
+    });
+  }
+  function renderEffortEditor() {
+    var box = $('effortEditor'); box.replaceChildren();
+    S.effort.forEach(function (lv) {
+      var label = el('input', { type: 'text', value: lv.label, 'aria-label': 'Level name', autocomplete: 'off' });
+      var pct = el('input', { type: 'number', inputmode: 'decimal', min: 0, step: 5, value: lv.pct, 'aria-label': 'Surcharge percent' });
+      label.addEventListener('input', function () { lv.label = label.value; settingsChanged(); });
+      pct.addEventListener('input', function () { var v = parseFloat(pct.value); if (isFinite(v) && v >= 0) { lv.pct = v; settingsChanged(); } });
+      box.append(el('div', { class: 'erow eff' }, label, el('div', { class: 'affix' }, el('span', { text: '+' }), pct, el('span', { text: '%' }))));
+    });
+  }
+
+  /* ---------- wire up ---------- */
+  function init() {
+    if (!store.set('jr.probe', 1)) storageOk = false;
+    Object.keys(SLIDERS).forEach(function (k) {
+      $(k).addEventListener('input', function () {
+        Q[k] = parseFloat(this.value);
+        if (k === 'launch') { S.launchPct = Q.launch; saveSettings(); }
+        if (k === 'gas') { S.gasPrice = Q.gas; saveSettings(); }
+        update();
+      });
+    });
+    $('discount').addEventListener('input', function () { var v = parseFloat(this.value); Q.discount = isFinite(v) && v > 0 ? v : 0; update(); });
+    $('custName').addEventListener('input', function () { Q.name = this.value; update(); });
+    $('custPhone').addEventListener('input', function () { Q.phone = this.value; update(); });
+    $('custNotes').addEventListener('input', function () { Q.notes = this.value; update(); });
+    $('copyBtn').addEventListener('click', copyQuote);
+    $('dockCopy').addEventListener('click', copyQuote);
+    $('saveBtn').addEventListener('click', saveQuote);
+    $('dockSave').addEventListener('click', saveQuote);
+    arm($('newBtn'), 'Tap again to clear', newQuote);
+    $('csvBtn').addEventListener('click', copyCsv);
+    $('addItem').addEventListener('click', function () {
+      S.items.push({ id: 'i' + Date.now().toString(36), name: 'New item', fee: 20 });
+      renderItemsEditor(); settingsChanged();
+      var rows = document.querySelectorAll('#itemsEditor .erow input[type=text]');
+      if (rows.length) { var last = rows[rows.length - 1]; last.focus(); last.select(); }
+    });
+    arm($('defaultsBtn'), 'Tap again to reset', function () {
+      S = clone(CONFIG); saveSettings(); Q.gas = S.gasPrice; Q.launch = S.launchPct;
+      renderSettings(); syncInputs(); update(); toast('Prices reset to the defaults');
+    });
+    document.querySelectorAll('.tab').forEach(function (b) { b.addEventListener('click', function () { showView(b.dataset.view); }); });
+
+    renderSettings(); syncInputs(); update();
+    $('savedCount').textContent = quotes.length;
+    showView('quote');
+    if (notice) toast(notice);
+  }
+  init();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; })
+      .then(function () { var n = document.getElementById('offlineNote'); if (n) n.hidden = false; })
+      .catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
